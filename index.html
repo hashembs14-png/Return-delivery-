@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>نظام رجوع الدليفري</title>
+  <style>
+    body {
+      font-family: Tahoma, Arial;
+      background: #f7f7f7;
+      margin: 0;
+      padding: 0;
+    }
+    .container {
+      max-width: 600px;
+      margin: 40px auto;
+      background: #fff;
+      padding: 20px;
+      border-radius: 8px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+    }
+    h1 { text-align: center; }
+    input, button {
+      width: 100%;
+      padding: 10px;
+      margin-top: 10px;
+      border-radius: 6px;
+      border: 1px solid #ccc;
+      font-size: 16px;
+    }
+    button {
+      background: #007bff;
+      color: white;
+      border: none;
+      cursor: pointer;
+    }
+    button:hover { background: #0056b3; }
+    ul { list-style: none; padding: 0; }
+    li {
+      padding: 10px;
+      border-bottom: 1px solid #ddd;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .del-btn {
+      background: #dc3545;
+      color: #fff;
+      border: none;
+      border-radius: 4px;
+      padding: 5px 10px;
+      cursor: pointer;
+    }
+    .del-btn:hover { background: #b52a37; }
+    .small { color: #666; font-size: 13px; text-align: center; margin-top: 15px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>نظام رجوع الدليفري</h1>
+
+    <div id="nameSection">
+      <input type="text" id="deliveryName" placeholder="ادخل اسمك مرة واحدة" />
+      <button id="saveNameBtn">حفظ الاسم</button>
+    </div>
+
+    <div id="returnSection" style="display:none;">
+      <h3>مرحبًا <span id="showName"></span></h3>
+      <button id="returnBtn">رجوع للفرع</button>
+      <p class="small">اضغط عندما ترجع للفرع.</p>
+    </div>
+
+    <hr />
+
+    <h3>قائمة الدليفري العائدين</h3>
+    <ul id="list"></ul>
+  </div>
+
+  <!-- Firebase -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+    import { getDatabase, ref, push, onValue, remove, query, orderByChild } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyCG_FvcyF2cdcZ3oI-lYDSgKeso-w0Artw",
+      authDomain: "return-delivery-4d866.firebaseapp.com",
+      databaseURL: "https://return-delivery-4d866-default-rtdb.firebaseio.com",
+      projectId: "return-delivery-4d866",
+      storageBucket: "return-delivery-4d866.firebasestorage.app",
+      messagingSenderId: "321981302319",
+      appId: "1:321981302319:web:9a10d70c06fa874300e8da",
+      measurementId: "G-383KB2P7VR"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getDatabase(app);
+    const listRef = ref(db, "returns");
+
+    const deliveryName = document.getElementById("deliveryName");
+    const saveNameBtn = document.getElementById("saveNameBtn");
+    const nameSection = document.getElementById("nameSection");
+    const returnSection = document.getElementById("returnSection");
+    const showName = document.getElementById("showName");
+    const returnBtn = document.getElementById("returnBtn");
+    const listEl = document.getElementById("list");
+
+    // حفظ الاسم محليًا
+    const savedName = localStorage.getItem("deliveryName");
+    if (savedName) {
+      nameSection.style.display = "none";
+      returnSection.style.display = "block";
+      showName.textContent = savedName;
+    }
+
+    saveNameBtn.addEventListener("click", () => {
+      const name = deliveryName.value.trim();
+      if (!name) return alert("من فضلك اكتب اسمك");
+      localStorage.setItem("deliveryName", name);
+      nameSection.style.display = "none";
+      returnSection.style.display = "block";
+      showName.textContent = name;
+    });
+
+    // عند الضغط على رجوع للفرع
+    returnBtn.addEventListener("click", async () => {
+      const name = localStorage.getItem("deliveryName");
+      if (!name) return alert("الاسم غير محفوظ");
+      await push(listRef, { name, ts: Date.now() });
+      alert("تم تسجيل رجوعك بنجاح ✅");
+    });
+
+    // عرض القائمة حسب الترتيب
+    const q = query(listRef, orderByChild("ts"));
+    onValue(q, (snapshot) => {
+      const data = snapshot.val();
+      listEl.innerHTML = "";
+      if (data) {
+        const entries = Object.entries(data).sort((a, b) => a[1].ts - b[1].ts);
+        for (const [key, val] of entries) {
+          const li = document.createElement("li");
+          li.textContent = val.name;
+          const btn = document.createElement("button");
+          btn.textContent = "إخراج";
+          btn.className = "del-btn";
+          btn.onclick = () => remove(ref(db, "returns/" + key));
+          li.appendChild(btn);
+          listEl.appendChild(li);
+        }
+      }
+    });
+  </script>
+</body>
+</html>
